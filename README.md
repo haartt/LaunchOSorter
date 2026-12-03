@@ -5,14 +5,15 @@
 <h1 align="center">LaunchOSorter</h1>
 
 <p align="center">
-  A small native macOS app that sorts and organizes the layout of the
-  <b>LaunchOS</b> launcher, one of the best alternatives for bringing back the classic Launchpad,
-  which Apple removed in macOS Tahoe.<br>
-  Sort, <b>automatic folders by category</b>, hidden apps and snapshots. SwiftUI + SQLite, no dependencies.
+  Inspired by <a href="https://launchpadmanager.com">Launchpad Manager</a>, which I used on older macOS versions.<br>
+  This small native macOS app lets you sort apps, create <b>automatic folders by category</b>, manage folders
+  and save snapshots of your layout in <b>LaunchOS</b>, one of the best alternatives for bringing back
+  the classic Launchpad, which Apple removed in macOS Tahoe.<br>
+  SwiftUI + SQLite, no dependencies.
 </p>
 
 <p align="center">
-  <img src="screenshots/main.png" width="760" alt="LaunchOSorter – Sort tab">
+  <img src="screenshots/main.png" width="760" alt="LaunchOSorter – Folders tab">
 </p>
 
 > **Unofficial, personal project.** LaunchOSorter is not affiliated with or endorsed by LaunchOS or Remix Design Studio.
@@ -41,10 +42,6 @@ One click groups your main-grid apps into folders by their App Store category
 ### Folders
 - **New Folder…**, **Rename…**, **Delete Folder** (its apps go back to the main grid, in its place).
 - Move apps between the main grid and any folder from the context menu.
-
-### Apps
-- Search all apps and mark them **Hidden** (or show hidden apps only).
-  Hidden apps keep their place in the layout; LaunchOS decides how they are shown.
 
 ### Snapshots
 - **Save Current…** makes a full copy of the saved LaunchOS layout; works while LaunchOS is running.
@@ -95,9 +92,9 @@ Backups and snapshots are never deleted automatically.
 | File | Contents |
 |---|---|
 | `LaunchOSorter/Sources/App.swift` | App entry point, asks to apply unsaved changes on quit |
-| `LaunchOSorter/Sources/Views.swift` | SwiftUI tabs: Sort, Folders, Apps, Snapshots |
+| `LaunchOSorter/Sources/Views.swift` | SwiftUI tabs: Sort, Folders, Snapshots |
 | `LaunchOSorter/Sources/Model.swift` | App state, Apply / Restore, LaunchOS quit & relaunch, paths |
-| `LaunchOSorter/Sources/Layout.swift` | In-memory grid, sort / folder / hide operations, load & save |
+| `LaunchOSorter/Sources/Layout.swift` | In-memory grid, sort and folder operations, load & save |
 | `LaunchOSorter/Sources/DB.swift` | Minimal SQLite wrapper (system `libsqlite3`) |
 | `LaunchOSorter/AppIcon.icns` | App icon |
 | `LaunchOSorter/build.sh` | Build script |
@@ -107,4 +104,3 @@ Backups and snapshots are never deleted automatically.
 ## Known limitations
 - Relies on LaunchOS's private database schema.
 - Loading an old snapshot also restores that snapshot's app list.
-- Whether LaunchOS honours the *Hidden* flag is up to LaunchOS.
