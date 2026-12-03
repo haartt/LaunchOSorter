@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="screenshots/icon.png" width="128" alt="LaunchOSorter icon">
+  <img src="screenshots/AppIcon.png" width="128" alt="LaunchOSorter icon">
 </p>
 
 <h1 align="center">LaunchOSorter</h1>
@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="screenshots/sort.png" width="760" alt="LaunchOSorter – Sort tab">
+  <img src="screenshots/main.png" width="760" alt="LaunchOSorter – Sort tab">
 </p>
 
 > **Unofficial.** LaunchOSorter is not affiliated with LaunchOS or its developer. It edits LaunchOS's private
