@@ -6,30 +6,39 @@
 
 <p align="center">
   A small native macOS app that sorts and organizes the layout of the
-  <b>LaunchOS</b> launcher.<br>
-  Sort, folders, hidden apps and snapshots. SwiftUI + SQLite, no dependencies.
+  <b>LaunchOS</b> launcher, one of the best alternatives for bringing back the classic Launchpad,
+  which Apple removed in macOS Tahoe.<br>
+  Sort, <b>automatic folders by category</b>, hidden apps and snapshots. SwiftUI + SQLite, no dependencies.
 </p>
 
 <p align="center">
   <img src="screenshots/main.png" width="760" alt="LaunchOSorter – Sort tab">
 </p>
 
-> **Unofficial.** LaunchOSorter is not affiliated with LaunchOS or its developer. It edits LaunchOS's private
-> Core Data store, so a LaunchOS update can break it. It never touches licensing or Pro features, only your own layout.
+> **Unofficial, personal project.** LaunchOSorter is not affiliated with or endorsed by LaunchOS or Remix Design Studio.
+> It does not modify, patch or decompile LaunchOS, and it does not touch its license check. It only reads and writes
+> your own layout data in LaunchOS's private store, so a LaunchOS update can break it.
+>
+> LaunchOS Pro includes its own sorting. If you use LaunchOS, please buy Pro and support its developer.
+> If the LaunchOS developers would rather this project not exist, open an issue and I'll take it down.
 
 ## Features
+
+### Auto-folders by category
+One click groups your main-grid apps into folders by their App Store category
+(`LSApplicationCategoryType`, e.g. *Developer Tools*, *Graphics & Design*, *Games*).
+- Set the minimum number of apps a new folder needs.
+- An existing folder with the same name absorbs matching apps instead of creating a duplicate.
+- Like every change, nothing is saved until **Apply Changes**.
 
 ### Sort
 - Sort the whole grid by **Name** (Finder-style natural order) or by **Date added**, optionally reversed.
 - Folders **mixed in**, **first** or **last**.
 - Optionally sort the apps **inside** each folder too.
 - **Items per page** is detected from your current layout and can be adjusted.
-- Live page-by-page **preview**; **Use This Order** applies it to the pending layout.
+- Changing a sort option re-sorts the pending layout, shown page by page.
 
 ### Folders
-- **Auto-folders by category**: groups main-grid apps by their App Store category
-  (`LSApplicationCategoryType`, e.g. *Developer Tools*, *Graphics & Design*, *Games*).
-  A new folder needs a minimum number of apps; an existing folder with the same name absorbs matching apps.
 - **New Folder…**, **Rename…**, **Delete Folder** (its apps go back to the main grid, in its place).
 - Move apps between the main grid and any folder from the context menu.
 
@@ -56,19 +65,19 @@
 
 ```zsh
 git clone <this repo> LaunchOSorter
-cd LaunchOSorter
+cd LaunchOSorter/LaunchOSorter
 ./build.sh                       # → ~/Applications/LaunchOSorter.app
 open ~/Applications/LaunchOSorter.app
 ```
 
-`build.sh` compiles `Sources/*.swift` with `swiftc`, regenerates the icon from `icon.swift` when it changed,
+`build.sh` compiles `Sources/*.swift` with `swiftc`, copies `AppIcon.icns`,
 writes `Info.plist` and ad-hoc signs the app. No Xcode project, no packages.
 If `xcode-select` points to the Command Line Tools, the script uses `/Applications/Xcode.app` automatically.
 
 Optional smoke test (runs on a temporary **copy** of your LaunchOS store, the original is only read; needs `sqlite3`):
 
 ```zsh
-Tests/run.sh
+LaunchOSorter/Tests/run.sh
 ```
 
 ## Files it uses
@@ -85,13 +94,15 @@ Backups and snapshots are never deleted automatically.
 
 | File | Contents |
 |---|---|
-| `Sources/App.swift` | App entry point |
-| `Sources/Views.swift` | SwiftUI tabs: Sort, Folders, Apps, Snapshots |
-| `Sources/Model.swift` | App state, Apply / Restore, LaunchOS quit & relaunch, paths |
-| `Sources/Layout.swift` | In-memory grid, sort / folder / hide operations, load & save |
-| `Sources/DB.swift` | Minimal SQLite wrapper (system `libsqlite3`) |
-| `icon.swift` | Draws the app icon |
-| `Tests/` | Smoke test on a copy of the live store |
+| `LaunchOSorter/Sources/App.swift` | App entry point, asks to apply unsaved changes on quit |
+| `LaunchOSorter/Sources/Views.swift` | SwiftUI tabs: Sort, Folders, Apps, Snapshots |
+| `LaunchOSorter/Sources/Model.swift` | App state, Apply / Restore, LaunchOS quit & relaunch, paths |
+| `LaunchOSorter/Sources/Layout.swift` | In-memory grid, sort / folder / hide operations, load & save |
+| `LaunchOSorter/Sources/DB.swift` | Minimal SQLite wrapper (system `libsqlite3`) |
+| `LaunchOSorter/AppIcon.icns` | App icon |
+| `LaunchOSorter/build.sh` | Build script |
+| `LaunchOSorter/Tests/` | Smoke test on a copy of the live store |
+| `screenshots/` | README images |
 
 ## Known limitations
 - Relies on LaunchOS's private database schema.
