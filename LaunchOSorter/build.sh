@@ -14,19 +14,6 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 swiftc -O -parse-as-library Sources/*.swift -lsqlite3 -o "$APP/Contents/MacOS/LaunchOSorter"
 
-# Icon: regenerate AppIcon.icns from icon.swift when missing or older than the drawing code.
-if [[ ! -f AppIcon.icns || icon.swift -nt AppIcon.icns ]]; then
-    TMP=$(mktemp -d)
-    swift icon.swift "$TMP/icon.png"
-    mkdir -p screenshots && cp "$TMP/icon.png" screenshots/icon.png
-    mkdir "$TMP/AppIcon.iconset"
-    for s in 16 32 128 256 512; do
-        sips -z $s $s "$TMP/icon.png" --out "$TMP/AppIcon.iconset/icon_${s}x${s}.png" >/dev/null
-        sips -z $((s * 2)) $((s * 2)) "$TMP/icon.png" --out "$TMP/AppIcon.iconset/icon_${s}x${s}@2x.png" >/dev/null
-    done
-    iconutil -c icns "$TMP/AppIcon.iconset" -o AppIcon.icns
-    rm -rf "$TMP"
-fi
 cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'

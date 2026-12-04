@@ -48,6 +48,8 @@ final class Model: ObservableObject {
     @Published private(set) var detectedPerPage = 35
     @Published private(set) var snapshots: [URL] = []
     @Published var status = ""
+    /// Shown as an alert; set to nil to dismiss.
+    @Published var errorMessage: String?
     @Published private(set) var busy = false
 
     func reload() {
@@ -58,7 +60,7 @@ final class Model: ObservableObject {
             detectedPerPage = counts.max() ?? 35
             dirty = false
         } catch {
-            status = error.localizedDescription
+            errorMessage = error.localizedDescription
         }
     }
 
@@ -66,13 +68,17 @@ final class Model: ObservableObject {
     @discardableResult
     func edit<T>(_ change: (inout Layout) -> T) -> T {
         dirty = true
+        status = ""
         return change(&layout)
     }
 
-    func applyChanges(perPage: Int) async {
+    /// Returns whether the layout was saved.
+    @discardableResult
+    func applyChanges(perPage: Int) async -> Bool {
         busy = true
         defer { busy = false }
         var wasRunning = false
+        var saved = false
         do {
             wasRunning = try await quitLaunchOS()
             let db = try DB()
@@ -82,10 +88,12 @@ final class Model: ObservableObject {
             db.close()
             reload()
             status = "Saved. Backup: \(backup.lastPathComponent)"
+            saved = true
         } catch {
-            status = error.localizedDescription
+            errorMessage = error.localizedDescription
         }
         if wasRunning { relaunchLaunchOS() }
+        return saved
     }
 
     // MARK: Backups and snapshots
@@ -137,7 +145,7 @@ final class Model: ObservableObject {
             status = "Loaded \(source.deletingPathExtension().lastPathComponent). Previous layout saved as \(safety.lastPathComponent)"
         } catch {
             try? fm.removeItem(at: staged)
-            status = error.localizedDescription
+            errorMessage = error.localizedDescription
         }
         if wasRunning { relaunchLaunchOS() }
     }
@@ -163,7 +171,7 @@ final class Model: ObservableObject {
             try DB(readOnly: true).copy(to: url)
             status = "Saved snapshot “\(name)”."
         } catch {
-            status = error.localizedDescription
+            errorMessage = error.localizedDescription
         }
         refreshSnapshots()
     }
@@ -173,7 +181,7 @@ final class Model: ObservableObject {
             try FileManager.default.trashItem(at: url, resultingItemURL: nil)
             status = "Moved “\(url.deletingPathExtension().lastPathComponent)” to the Trash."
         } catch {
-            status = error.localizedDescription
+            errorMessage = error.localizedDescription
         }
         refreshSnapshots()
     }

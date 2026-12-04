@@ -2,21 +2,27 @@ import AppKit
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var model = Model()
+    @ObservedObject var model: Model
+    let delegate: AppDelegate
+    @Environment(\.openWindow) private var openWindow
     @AppStorage("perPage") private var perPage = 0
+
+    private var statusText: String {
+        guard model.dirty else { return model.status }
+        return model.status.isEmpty ? "Unsaved changes. Applying quits and reopens LaunchOS." : "Unsaved changes. \(model.status)"
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             TabView {
                 SortTab(model: model, perPage: $perPage).tabItem { Text("Sort") }
                 FoldersTab(model: model).tabItem { Text("Folders") }
-                AppsTab(model: model).tabItem { Text("Apps") }
                 SnapshotsTab(model: model).tabItem { Text("Snapshots") }
             }
             .padding([.horizontal, .top])
 
             HStack {
-                Text(model.dirty ? "Unsaved changes. \(model.status)" : model.status)
+                Text(statusText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
@@ -26,42 +32,68 @@ struct ContentView: View {
                 Button("Revert") { model.reload() }
                     .disabled(!model.dirty)
                 Button("Apply Changes") { Task { await model.applyChanges(perPage: max(1, perPage)) } }
-                    .keyboardShortcut(.defaultAction)
                     .disabled(!model.dirty)
+                    .help("Quits LaunchOS, saves the layout, then reopens LaunchOS.")
             }
             .padding()
             .disabled(model.busy)
         }
         .frame(minWidth: 640, minHeight: 640)
+        .background(EditedDot(edited: model.dirty))
+        .alert("The action couldn't be completed.", isPresented: Binding(
+            get: { model.errorMessage != nil },
+            set: { if !$0 { model.errorMessage = nil } }
+        )) {
+            Button("OK") {}
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
         .task {
+            delegate.model = model
+            delegate.reopenWindow = { openWindow(id: "main") }
             model.reload()
             if perPage == 0 { perPage = model.detectedPerPage }
         }
     }
 }
 
+/// Shows the standard "edited" dot in the window's close button while there are unapplied changes.
+struct EditedDot: NSViewRepresentable {
+    let edited: Bool
+    func makeNSView(context: Context) -> NSView { NSView() }
+    func updateNSView(_ view: NSView, context: Context) {
+        DispatchQueue.main.async { view.window?.isDocumentEdited = edited }
+    }
+}
+
+private func trimmed(_ s: String) -> String { s.trimmingCharacters(in: .whitespaces) }
+
 // MARK: - Sort
 
 struct SortTab: View {
     @ObservedObject var model: Model
     @Binding var perPage: Int
-    @AppStorage("sortKey") private var key: SortKey = .name
+    /// Nothing selected until the user picks a key, so picking one always sorts (also the one used last time).
+    @State private var key: SortKey?
     @AppStorage("reverse") private var reverse = false
     @AppStorage("folders") private var folders: FolderPlacement = .mixed
     @AppStorage("sortInsideFolders") private var sortInsideFolders = true
 
-    private var options: SortOptions {
-        SortOptions(key: key, reverse: reverse, folders: folders, sortInsideFolders: sortInsideFolders)
+    /// Sorts the pending layout with the current options; nothing is written until Apply Changes.
+    private func sort() {
+        guard let key else { return }
+        let options = SortOptions(key: key, reverse: reverse, folders: folders, sortInsideFolders: sortInsideFolders)
+        model.edit { $0.sort(options) }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Form {
                 Picker("Sort by", selection: $key) {
-                    ForEach(SortKey.allCases) { Text($0.rawValue).tag($0) }
+                    ForEach(SortKey.allCases) { Text($0.rawValue).tag(Optional($0)) }
                 }
                 .pickerStyle(.segmented)
-                Toggle(key == .name ? "Reverse (Z to A)" : "Reverse (newest first)", isOn: $reverse)
+                Toggle(key == .dateAdded ? "Reverse (newest first)" : "Reverse (Z to A)", isOn: $reverse)
                 Picker("Folders", selection: $folders) {
                     ForEach(FolderPlacement.allCases) { Text($0.rawValue).tag($0) }
                 }
@@ -69,14 +101,15 @@ struct SortTab: View {
                 Toggle("Sort apps inside folders", isOn: $sortInsideFolders)
                 Stepper("Items per page: \(max(1, perPage))", value: $perPage, in: 1...200)
             }
-            HStack {
-                Text("Preview").font(.headline)
-                Spacer()
-                Button("Use This Order") { model.edit { $0.sort(options) } }
-            }
-            PagesList(slots: model.layout.sorted(options).slots, perPage: max(1, perPage))
+            Text("Layout").font(.headline)
+            PagesList(slots: model.layout.slots, perPage: max(1, perPage))
         }
         .padding()
+        .onChange(of: key) { sort() }
+        .onChange(of: reverse) { sort() }
+        .onChange(of: folders) { sort() }
+        .onChange(of: sortInsideFolders) { sort() }
+        .onChange(of: model.dirty) { if !model.dirty { key = nil } }
     }
 }
 
@@ -181,11 +214,11 @@ struct FoldersTab: View {
         .alert("New Folder", isPresented: $askingNew) {
             TextField("Name", text: $folderName)
             Button("Create") {
-                let name = folderName.trimmingCharacters(in: .whitespaces)
-                guard !name.isEmpty else { return }
+                let name = trimmed(folderName)
                 let id = model.edit { $0.newFolder(named: name) }
                 place = .folder(id)
             }
+            .disabled(trimmed(folderName).isEmpty)
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("The folder is added at the end of the grid. Move apps into it from the main grid.")
@@ -193,9 +226,9 @@ struct FoldersTab: View {
         .alert("Rename Folder", isPresented: $askingRename) {
             TextField("Name", text: $folderName)
             Button("Rename") {
-                let name = folderName.trimmingCharacters(in: .whitespaces)
-                if let id = folderID, !name.isEmpty { model.edit { $0.rename(folder: id, to: name) } }
+                if let id = folderID { model.edit { $0.rename(folder: id, to: trimmed(folderName)) } }
             }
+            .disabled(trimmed(folderName).isEmpty)
             Button("Cancel", role: .cancel) {}
         }
     }
@@ -212,48 +245,6 @@ struct FoldersTab: View {
     private func move(_ pks: Set<Int>, to destination: Place) {
         model.edit { $0.move(pks, to: destination) }
         selection = []
-    }
-}
-
-// MARK: - Apps (hide / unhide)
-
-struct AppsTab: View {
-    @ObservedObject var model: Model
-    @State private var search = ""
-    @State private var hiddenOnly = false
-
-    private var rows: [AppRow] {
-        model.layout.appRows
-            .filter { search.isEmpty || $0.app.name.localizedCaseInsensitiveContains(search) }
-            .filter { !hiddenOnly || $0.app.hidden }
-            .sorted { $0.app.name.localizedStandardCompare($1.app.name) == .orderedAscending }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                TextField("Search apps", text: $search)
-                    .textFieldStyle(.roundedBorder)
-                Toggle("Hidden only", isOn: $hiddenOnly)
-            }
-            Table(rows) {
-                TableColumn("Hidden") { row in
-                    Toggle("Hidden", isOn: Binding(
-                        get: { row.app.hidden },
-                        set: { hidden in model.edit { $0.setHidden(row.app.pk, hidden) } }
-                    ))
-                    .labelsHidden()
-                }
-                .width(50)
-                TableColumn("Name") { row in Text(row.app.name) }
-                TableColumn("Location") { row in Text(row.location) }
-                TableColumn("Category") { row in Text(row.app.category ?? "—") }
-            }
-            Text("Hidden apps keep their place in the layout. LaunchOS decides how they are shown.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .padding()
     }
 }
 
@@ -308,6 +299,7 @@ struct SnapshotsTab: View {
         .alert("Save Snapshot", isPresented: $askingName) {
             TextField("Name", text: $name)
             Button("Save") { model.saveSnapshot(named: name) }
+                .disabled(trimmed(name).isEmpty)
             Button("Cancel", role: .cancel) {}
         }
         .confirmationDialog("Load snapshot “\(selectedName)”?", isPresented: $confirmingLoad) {
